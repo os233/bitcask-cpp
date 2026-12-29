@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-clang-sanitizers:
+    runs-on: ubuntu-latest
+    env:
+      UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1"
+      TSAN_OPTIONS: "halt_on_error=1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang
+        run: sudo apt-get update && sudo apt-get install -y clang
+
+      - name: Configure ASan + UBSan (with fuzzer target)
+        run: >
+          cmake -B build-asan -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_BUILD_TYPE=Debug -DBITCASK_ENABLE_ASAN=ON
+          -DBITCASK_BUILD_FUZZER=ON
+
+      - name: Build ASan + UBSan
+        run: cmake --build build-asan -j
+
+      - name: Test ASan + UBSan
+        run: ctest --test-dir build-asan --output-on-failure
+
+      - name: Fuzz recovery for at least 60 seconds
+        run: ./build-asan/fuzz_recovery -max_total_time=60 -print_final_stats=1
+
+      - name: Configure TSan
+        run: >
+          cmake -B build-tsan -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_BUILD_TYPE=Debug -DBITCASK_ENABLE_TSAN=ON
+
+      - name: Build TSan
+        run: cmake --build build-tsan -j
+
+      - name: Test TSan
+        run: ctest --test-dir build-tsan --output-on-failure
+
+  ubuntu-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: CLI smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB="$RUNNER_TEMP/bitcask_cli_smoke"
+          rm -rf "$DB"
+          ./build/bitcask_cli put "$DB" hello world
+          test "$(./build/bitcask_cli get "$DB" hello)" = "world"
+          ./build/bitcask_cli put "$DB" foo bar
+          ./build/bitcask_cli stats "$DB"
+          ./build/bitcask_cli compact "$DB"
+          test "$(./build/bitcask_cli get "$DB" hello)" = "world"
+          ./build/bitcask_cli del "$DB" hello
+          if ./build/bitcask_cli get "$DB" hello; then
+            echo "deleted key still present" >&2
+            exit 1
+          fi
+          ./build/bitcask_cli stats "$DB"
+          DATA_FILE="$(ls "$DB"/*.data | head -n 1)"
+          ./build/bitcask_cli inspect "$DATA_FILE"
+          HINT_FILE="$(ls "$DB"/*.hint | head -n 1)"
+          ./build/bitcask_cli inspect "$HINT_FILE"
+
+  windows-msvc:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (${{ matrix.config }})
+        run: cmake -B build-${{ matrix.config }} -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+
+      - name: Build (${{ matrix.config }})
+        run: cmake --build build-${{ matrix.config }} --config ${{ matrix.config }} --parallel 4
+
+      - name: Test (${{ matrix.config }})
+        run: ctest --test-dir build-${{ matrix.config }} -C ${{ matrix.config }} --output-on-failure

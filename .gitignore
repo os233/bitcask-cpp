@@ -1,11 +1,42 @@
+# Build trees / CMake artifacts
 build/
 build-*/
+cmake-build-*/
 out/
+CMakeCache.txt
+CMakeFiles/
+Testing/
+compile_commands.json
+
+# Editor / IDE
 .vs/
 .vscode/
 .idea/
-compile_commands.json
+*.swp
+*.user
+
+# Compiled objects / executables
 *.exe
 *.obj
+*.o
+*.a
+*.lib
+*.dll
 *.pdb
+*.ilk
+*.exp
+
+# Test / coverage / logs
+*.log
 *.tmp
+*.gcda
+*.gcno
+*.profraw
+*.profdata
+coverage/
+
+# Local secrets (never commit)
+.env
+.env.*
+*.pem
+*.key

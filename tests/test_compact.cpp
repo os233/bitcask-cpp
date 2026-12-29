@@ -1016,7 +1016,7 @@ TEST(ConcurrentReadWriteCompactStress) {
     std::vector<std::thread> readers;
     for (int t = 0; t < 4; ++t) {
         readers.emplace_back([&, t]() {
-            std::mt19937_64 rng(0x1234ULL + static_cast<uint64_t>(t) * 7919ULL);
+            std::mt19937_64 rng(uint64_t{0x1234} + static_cast<uint64_t>(t) * uint64_t{7919});
             while (!writer_done.load()) {
                 const std::string& key = keys[static_cast<size_t>(rng() % static_cast<uint64_t>(kKeys))];
                 auto res = db->Get(key);

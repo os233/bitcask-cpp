@@ -402,7 +402,7 @@ TEST(RandomCrashOracle1000Rounds) {
 
         FaultVfs::CrashConfig cfg;
         cfg.mode = static_cast<FaultVfs::CrashMode>(round % 3);
-        cfg.seed = static_cast<uint64_t>(round) * 1315423911ULL + 17ULL;
+        cfg.seed = static_cast<uint64_t>(round) * uint64_t{1315423911} + uint64_t{17};
         cfg.model_dir_durability = true;
         vfs->SimulateCrash(cfg);
         db.reset();
